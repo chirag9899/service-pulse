@@ -1,0 +1,32 @@
+# Service Pulse
+
+An operations dashboard that helps an on-call lead see which service to investigate, then filter down to its traffic, reliability, and spend.
+
+## Run it
+
+With Node.js 18 or newer, run the following from the repository root.
+
+```sh
+node server.mjs
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). A fresh clone runs immediately with deterministic synthetic data. To use a private dataset outside the checkout, run `node server.mjs /path/to/service-usage.json`. You can also place it beside the server as `service-usage.json`, which Git ignores. Set `PORT` to use a different port.
+
+Run the tests with `node --test`.
+
+## Reading the dashboard
+
+- The three headline metrics are total requests, request-weighted error rate, and reported spend. Error rate divides total failed requests by total requests.
+- The service table ranks by failed requests. Typical p95 is the median of available daily p95 values, a descriptive latency measure for these daily aggregates.
+- The attention panel compares the last seven days of the selected interval with the previous seven. Both weeks must have at least five days of data for that service. The panel highlights the largest increase of at least 0.20 percentage points.
+- Service and date filters update the chart, metrics, and table. `GET /api/usage?service=checkout&from=2026-09-17&to=2026-09-30` is an example API call for the built-in dataset. Each query parameter is optional.
+
+## Data handling
+
+The JSON input is an array of records with `date` (`YYYY-MM-DD`), `service`, `region`, `requests`, `errors`, `p95_ms`, and `cost_usd` fields. The server trims and lowercases service and region names, then deduplicates on date, service, and region. It keeps the first valid record when a duplicate key has conflicting metrics and counts the conflict separately from exact duplicates.
+
+The server skips rows with invalid keys or impossible request and error counts. Missing or invalid latency and cost values are excluded from those metrics while the row still contributes its request and error counts. Negative spend is treated as unavailable because the feed provides no way to distinguish a credit from a bad value. Coverage shows how many days each service reported, and the trend leaves a gap on days with no error rate to plot.
+
+## What I would change
+
+I would replace the fixed error-rate threshold with each service's reliability target so that the dashboard can prioritize breaches that matter most to the operations team.
