@@ -9,7 +9,8 @@ const currency = (value) => value === null ? '—' : dollars.format(value);
 const rate = (value) => value === null ? '—' : `${value.toFixed(2)}%`;
 const shortDate = (value) => dates.format(new Date(value));
 const formatRange = ({ from, to }) => dateRanges.formatRange(new Date(from), new Date(to));
-const controls = ['service', 'from', 'to', 'apply'].map(get);
+const controls = ['service', 'from', 'to', 'apply', 'toggle-dates'].map(get);
+const dateToggle = get('toggle-dates');
 const canvas = get('chart');
 const daySelect = get('chart-day');
 const tooltip = get('chart-tooltip');
@@ -27,9 +28,8 @@ function cell(row, value, tag = 'td') {
 }
 
 async function focusService(name, target = get('service')) {
-  const form = get('filters');
-  get('service').value = name;
-  if (form.reportValidity() && await loadFilters()) target.focus();
+  const params = new URLSearchParams({ ...current.filters, service: name });
+  if (await load(params)) target.focus();
 }
 
 function draw() {
@@ -141,6 +141,14 @@ function draw() {
   context.stroke();
 }
 
+function partialCoverage(day) {
+  const missing = day.missingServices?.length ?? 0;
+  if (day.points && missing) {
+    return `${current.services.length - missing} of ${current.services.length} services reported`;
+  }
+  return '';
+}
+
 function showDay() {
   const day = current.series[daySelect.selectedIndex];
   const reported = day.points > 0;
@@ -149,6 +157,8 @@ function showDay() {
   write('day-requests', number(day.requests));
   write('day-errors', number(day.errors));
   write('day-rate', rate(day.errorRate));
+  const coverage = partialCoverage(day);
+  write('day-coverage', coverage ? `${coverage}. No report from ${day.missingServices.join(', ')}.` : '');
   draw();
 }
 
@@ -170,6 +180,7 @@ function showHover(index) {
     const description = day.requests ? `${rate(day.errorRate)} error rate` : 'Zero requests';
     write('tooltip-rate', day.points ? description : 'No data reported');
     write('tooltip-traffic', day.requests ? `${number(day.requests)} requests · ${number(day.errors)} failures` : '');
+    write('tooltip-coverage', partialCoverage(day));
 
     const width = canvas.getBoundingClientRect().width;
     const fraction = current.series.length === 1 ? 0.5 : index / (current.series.length - 1);
@@ -330,11 +341,19 @@ function loadFilters() {
   return load(new URLSearchParams(new FormData(get('filters'))));
 }
 
-get('filters').addEventListener('submit', (event) => {
+get('filters').addEventListener('submit', async (event) => {
   event.preventDefault();
-  loadFilters();
+  const applied = await loadFilters();
+  if (applied && dateToggle.getClientRects().length && dateToggle.getAttribute('aria-expanded') === 'true') {
+    dateToggle.setAttribute('aria-expanded', 'false');
+    dateToggle.focus();
+  }
 });
-get('service').addEventListener('change', () => get('filters').requestSubmit());
+dateToggle.addEventListener('click', () => {
+  const expanded = dateToggle.getAttribute('aria-expanded') === 'true';
+  dateToggle.setAttribute('aria-expanded', String(!expanded));
+});
+get('service').addEventListener('change', (event) => focusService(event.currentTarget.value));
 get('investigate').addEventListener('click', () => {
   if (current.alert) focusService(current.alert.name, get('trend-title'));
 });

@@ -147,12 +147,14 @@ export function reportUsage(dataset, filters) {
     && (!service || row.service === service));
   const dayCount = Math.round((Date.parse(to) - Date.parse(from)) / day) + 1;
   const comparison = dayCount >= 14 ? comparisonWindows(to) : null;
+  const names = service ? [service] : dataset.services;
   const series = Array.from({ length: dayCount }, (_, index) => {
     const date = shiftDate(from, index);
     const daily = records.filter((row) => row.date === date);
-    return { date, points: daily.length, ...tally(daily) };
+    const reporting = new Set(daily.map((row) => row.service));
+    const missingServices = names.filter((name) => !reporting.has(name));
+    return { date, points: daily.length, missingServices, ...tally(daily) };
   });
-  const names = service ? [service] : dataset.services;
   const services = names.map((name) => {
     const rows = records.filter((row) => row.service === name);
     return {

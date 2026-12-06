@@ -75,6 +75,7 @@ test('distinguishes a missing report from a reported day with zero requests', ()
   assert.deepEqual(series.map(({ points, requests, errorRate }) => [points, requests, errorRate]), [
     [1, 0, null], [0, 0, null], [1, 200, 2],
   ]);
+  assert.deepEqual(series.map(({ missingServices }) => missingServices), [[], ['edge'], []]);
 });
 
 test('serves the dashboard and filters API results', async (context) => {
@@ -92,6 +93,8 @@ test('serves the dashboard and filters API results', async (context) => {
   assert.equal(usage.status, 200);
   assert.equal(report.records.length, 1);
   assert.equal(report.records[0].service, 'batch');
+  const overview = await (await fetch(`${url}/api/usage`)).json();
+  assert.deepEqual(overview.series.map(({ missingServices }) => missingServices), [['batch'], ['edge']]);
   assert.equal((await fetch(`${url}/api/usage?from=2026-10-31`)).status, 400);
   assert.equal((await fetch(`${url}/service-usage.json`)).status, 404);
 });
