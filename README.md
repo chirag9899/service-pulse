@@ -16,6 +16,10 @@ Run the tests with `node --test`.
 
 To try the example, choose **Investigate catalog**. Compare the shaded weeks, then hover over September 24 or choose it with **Inspect day**.
 
+## Vercel
+
+Run `npx vercel --prod` from a clean checkout to deploy the demo. Vercel serves the dashboard from `public` and runs `/api/usage` as a Node.js function with the built-in synthetic data.
+
 ## Reading the dashboard
 
 - The three headline metrics are total requests, request-weighted error rate, and reported spend. Error rate divides total failed requests by total requests.

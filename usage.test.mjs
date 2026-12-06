@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { test } from 'node:test';
+import hostedUsage from './api/usage.mjs';
 import { createDashboard } from './server.mjs';
 import { prepareUsage, reportUsage } from './usage.mjs';
 
@@ -97,4 +99,18 @@ test('serves the dashboard and filters API results', async (context) => {
   assert.deepEqual(overview.series.map(({ missingServices }) => missingServices), [['batch'], ['edge']]);
   assert.equal((await fetch(`${url}/api/usage?from=2026-10-31`)).status, 400);
   assert.equal((await fetch(`${url}/service-usage.json`)).status, 404);
+});
+
+test('serves synthetic data through the hosted API entry point', async (context) => {
+  const server = createServer(hostedUsage);
+  await new Promise((ready, fail) => server.once('error', fail).listen(0, '127.0.0.1', ready));
+  context.after(() => new Promise((done) => server.close(done)));
+  const url = `http://127.0.0.1:${server.address().port}/api/usage?service=catalog`;
+  const result = await fetch(url);
+  assert.equal(result.status, 200);
+  const report = await result.json();
+  assert.equal(report.source, 'example');
+  assert.equal(report.filters.service, 'catalog');
+  assert.equal(report.records.length, 30);
+  assert.equal(report.alert.name, 'catalog');
 });

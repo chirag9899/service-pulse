@@ -21,11 +21,11 @@ async function loadInput(path) {
   }
 }
 
-export function createDashboard(input, source, targets = source === 'example' ? exampleTargets : {}) {
+export function createHandler(input, source, targets = source === 'example' ? exampleTargets : {}) {
   const dataset = prepareUsage(input, targets);
   if (!dataset.dates.from) throw new Error('The dataset has no usable records.');
 
-  return createServer(async (request, response) => {
+  return async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'");
     const json = (code, payload) => {
@@ -67,7 +67,11 @@ export function createDashboard(input, source, targets = source === 'example' ? 
       console.error(error);
       json(500, { error: 'The dashboard could not load. Check the server log.' });
     }
-  });
+  };
+}
+
+export function createDashboard(input, source, targets) {
+  return createServer(createHandler(input, source, targets));
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
