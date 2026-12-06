@@ -225,10 +225,16 @@ function showResults(data) {
 
   get('signal').classList.toggle('warning', Boolean(alert));
   get('investigate').hidden = !alert || Boolean(service);
+  get('signal-rates').hidden = !alert;
+  const excessErrors = alert?.change.excessErrors;
+  get('signal-impact').hidden = !Number.isFinite(excessErrors);
   if (alert) {
     write('signal-title', alert.name);
     write('signal-value', `+${alert.change.delta.toFixed(2)} pp`);
-    write('signal-note', `The error rate rose from ${rate(alert.change.before)} to ${rate(alert.change.after)}.`);
+    write('signal-prior', rate(alert.change.before));
+    write('signal-latest', rate(alert.change.after));
+    if (Number.isFinite(excessErrors)) write('signal-excess', number(excessErrors));
+    write('signal-note', '');
     write('investigate', `Investigate ${alert.name}`);
   } else {
     const comparison = services.some((item) => item.change !== null);

@@ -80,13 +80,23 @@
         </section>
         <section class="card panel attention" aria-labelledby="attention-title">
           <h2 id="attention-title">Needs attention</h2>
-          <p class="muted">Latest 7 days vs. prior 7</p>
+          <p class="muted">Weekly error rate</p>
           <div id="signal" class="signal">
-            <p id="signal-title" class="signal-title"></p>
+            <div class="signal-heading">
+              <p id="signal-title" class="signal-title"></p>
+              <button id="investigate" class="secondary" type="button" hidden>Investigate service</button>
+            </div>
             <p id="signal-value" class="signal-value"></p>
+            <dl id="signal-rates" class="signal-rates" hidden>
+              <div><dt>Prior 7 days</dt><dd id="signal-prior"></dd></div>
+              <div><dt>Latest 7 days</dt><dd id="signal-latest"></dd></div>
+            </dl>
+            <p id="signal-impact" class="signal-impact" hidden>
+              <strong id="signal-excess"></strong> estimated extra failures
+              <span class="muted">Compared with the prior rate at the latest traffic volume.</span>
+            </p>
             <p id="signal-note" class="muted"></p>
             <p id="signal-target" class="muted"></p>
-            <button id="investigate" class="secondary" type="button" hidden>Investigate service</button>
           </div>
         </section>
       </div>

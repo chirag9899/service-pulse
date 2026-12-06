@@ -41,7 +41,7 @@ test('compares consecutive weeks and uses request-weighted rates', () => {
     prior: { from: '2026-10-01', to: '2026-10-07' },
     latest: { from: '2026-10-08', to: '2026-10-14' },
   });
-  assert.deepEqual(report.alert.change, { before: 1, after: 3, delta: 2 });
+  assert.deepEqual(report.alert.change, { before: 1, after: 3, delta: 2, excessErrors: 28 });
   assert.ok(Math.abs(report.summary.errorRate - 100 * 49 / 2100) < 1e-10);
   assert.equal(reportUsage(data, { from: '2026-10-02', to: data.dates.to, service: '' }).alert, null);
 });

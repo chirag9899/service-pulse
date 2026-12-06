@@ -223,6 +223,7 @@ canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 .attention:has(.signal.warning) { border-color: #ecd8c4; background: #fff8ed; }
 .signal { margin-top: 17px; padding-top: 15px; border-top: 1px solid var(--line); }
 .signal.warning { border-color: #ebd7c3; }
+.signal-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .signal-title {
   font-size: 1.3125rem;
   font-weight: 700;
@@ -238,10 +239,29 @@ canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
   letter-spacing: -.05em;
   font-variant-numeric: tabular-nums;
 }
-.signal-value:empty, #signal-target:empty { display: none; }
+.signal-value:empty, #signal-target:empty, #signal-note:empty { display: none; }
+.signal-rates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 13px 0 0;
+  padding-block: 10px;
+  border-block: 1px solid #ebd7c3;
+}
+.signal-rates dt { color: #6a5042; font-size: .8125rem; }
+.signal-rates dd {
+  margin: 3px 0 0;
+  font-size: 1.25rem;
+  font-weight: 680;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+}
+.signal-rates div:last-child dd { color: var(--amber); }
+.signal-impact { margin-top: 12px; font-size: .875rem; line-height: 1.5; }
+.signal-impact .muted { display: block; font-size: .8125rem; }
 .signal .muted { margin-top: 6px; }
 .signal.warning .muted { color: #6a5042; }
-.signal button { max-width: 100%; margin-top: 15px; overflow-wrap: anywhere; }
+.signal button { max-width: 100%; overflow-wrap: anywhere; }
 
 .services-heading { padding: 19px 22px 15px; }
 .table-scroll-hint { display: none; }

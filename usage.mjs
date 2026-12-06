@@ -128,7 +128,13 @@ function compareWeeks(records, { prior, latest }) {
   const before = tally(earlier);
   const after = tally(recent);
   if (before.requests < alertRules.minimumRequests || after.requests < alertRules.minimumRequests) return null;
-  return { before: before.errorRate, after: after.errorRate, delta: after.errorRate - before.errorRate };
+  const expectedErrors = after.requests * (before.errors / before.requests);
+  return {
+    before: before.errorRate,
+    after: after.errorRate,
+    delta: after.errorRate - before.errorRate,
+    excessErrors: Math.round(after.errors - expectedErrors),
+  };
 }
 
 function alertScore({ change, target }) {
