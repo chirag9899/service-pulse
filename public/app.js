@@ -12,9 +12,11 @@ const formatRange = ({ from, to }) => dateRanges.formatRange(new Date(from), new
 const controls = ['service', 'from', 'to', 'apply'].map(get);
 const canvas = get('chart');
 const daySelect = get('chart-day');
+const tooltip = get('chart-tooltip');
 const plot = { left: 44, right: 13, top: 12, bottom: 28 };
 let current;
 let pending;
+let hoveredIndex = null;
 
 function cell(row, value, tag = 'td') {
   const element = document.createElement(tag);
@@ -24,10 +26,10 @@ function cell(row, value, tag = 'td') {
   return element;
 }
 
-function focusService(name) {
+async function focusService(name, target = get('service')) {
+  const form = get('filters');
   get('service').value = name;
-  get('service').focus();
-  get('filters').requestSubmit();
+  if (form.reportValidity() && await loadFilters()) target.focus();
 }
 
 function draw() {
@@ -122,7 +124,7 @@ function draw() {
     context.stroke();
   }
 
-  const selected = daySelect.selectedIndex;
+  const selected = hoveredIndex ?? daySelect.selectedIndex;
   const value = values[selected];
   context.beginPath();
   context.moveTo(x(selected), top);
@@ -150,7 +152,37 @@ function showDay() {
   draw();
 }
 
+function chartIndex(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const x = event.clientX - bounds.left - plot.left;
+  const width = bounds.width - plot.left - plot.right;
+  if (!current || x < 0 || x > width) return null;
+  return Math.round(x / width * (current.series.length - 1));
+}
+
+function showHover(index) {
+  if (index === hoveredIndex) return;
+  hoveredIndex = index;
+  tooltip.hidden = index === null;
+  if (index !== null) {
+    const day = current.series[index];
+    write('tooltip-date', dateRanges.format(new Date(day.date)));
+    const description = day.requests ? `${rate(day.errorRate)} error rate` : 'Zero requests';
+    write('tooltip-rate', day.points ? description : 'No data reported');
+    write('tooltip-traffic', day.requests ? `${number(day.requests)} requests · ${number(day.errors)} failures` : '');
+
+    const width = canvas.getBoundingClientRect().width;
+    const fraction = current.series.length === 1 ? 0.5 : index / (current.series.length - 1);
+    const x = plot.left + fraction * (width - plot.left - plot.right);
+    const offset = x + tooltip.offsetWidth + 14 > width ? x - tooltip.offsetWidth - 10 : x + 10;
+    tooltip.style.left = `${Math.max(4, offset)}px`;
+  }
+  draw();
+}
+
 function prepareInspection({ series, filters, comparison }) {
+  hoveredIndex = null;
+  tooltip.hidden = true;
   const selectedDay = daySelect.value;
   const options = document.createDocumentFragment();
   for (const day of series) {
@@ -197,6 +229,7 @@ function showResults(data) {
     write('signal-title', alert.name);
     write('signal-value', `+${alert.change.delta.toFixed(2)} pp`);
     write('signal-note', `The error rate rose from ${rate(alert.change.before)} to ${rate(alert.change.after)}.`);
+    write('investigate', `Investigate ${alert.name}`);
   } else {
     const comparison = services.some((item) => item.change !== null);
     write('signal-title', comparison ? 'No alert' : 'More data needed');
@@ -259,7 +292,7 @@ async function load(params = new URLSearchParams()) {
     const response = await fetch(`/api/usage?${params}`, { signal: request.signal });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
-    if (pending !== request) return;
+    if (pending !== request) return false;
     if (!current) {
       for (const name of data.serviceOptions) get('service').add(new Option(name, name));
       for (const field of [get('from'), get('to')]) {
@@ -277,29 +310,37 @@ async function load(params = new URLSearchParams()) {
     get('to').value = data.filters.to;
     get('service').value = data.filters.service;
     showResults(data);
+    return true;
   } catch (error) {
-    if (request.signal.aborted) return;
+    if (request.signal.aborted) return false;
     write('notice', error.message || 'The dashboard could not load.');
     get('notice').hidden = false;
     write('status', 'The dashboard could not update.');
+    return false;
   }
+}
+
+function loadFilters() {
+  return load(new URLSearchParams(new FormData(get('filters'))));
 }
 
 get('filters').addEventListener('submit', (event) => {
   event.preventDefault();
-  load(new URLSearchParams(new FormData(event.currentTarget)));
+  loadFilters();
 });
 get('service').addEventListener('change', () => get('filters').requestSubmit());
 get('investigate').addEventListener('click', () => {
-  if (current.alert) focusService(current.alert.name);
+  if (current.alert) focusService(current.alert.name, get('trend-title'));
 });
 daySelect.addEventListener('change', showDay);
+canvas.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'touch') showHover(chartIndex(event));
+});
+canvas.addEventListener('pointerleave', () => showHover(null));
 canvas.addEventListener('click', (event) => {
-  const bounds = canvas.getBoundingClientRect();
-  const x = event.clientX - bounds.left;
-  const width = bounds.width - plot.left - plot.right;
-  if (x < plot.left || x > bounds.width - plot.right) return;
-  daySelect.selectedIndex = Math.round((x - plot.left) / width * (current.series.length - 1));
+  const index = chartIndex(event);
+  if (index === null) return;
+  daySelect.selectedIndex = index;
   showDay();
 });
 new ResizeObserver(draw).observe(canvas.parentElement);

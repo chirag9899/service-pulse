@@ -32,18 +32,18 @@
     <p id="status" class="sr" role="status">Loading the dashboard.</p>
 
     <section id="dashboard" hidden aria-label="Service usage results">
-      <div class="kpis">
-        <article class="card kpi">
+      <div class="card kpis">
+        <article class="kpi">
           <h2>Total requests</h2>
           <p id="requests" class="metric">—</p>
           <p id="requests-note" class="muted"></p>
         </article>
-        <article class="card kpi error-kpi">
+        <article class="kpi error-kpi">
           <h2>Error rate</h2>
           <p id="rate" class="metric">—</p>
           <p id="errors-note" class="muted"></p>
         </article>
-        <article class="card kpi">
+        <article class="kpi">
           <h2>Reported spend</h2>
           <p id="cost" class="metric">—</p>
           <p id="cost-note" class="muted"></p>
@@ -52,10 +52,15 @@
 
       <div class="panels">
         <section class="card panel chart-panel" aria-labelledby="trend-title">
-          <h2 id="trend-title">Daily error rate</h2>
+          <h2 id="trend-title" tabindex="-1">Daily error rate</h2>
           <p id="trend-note" class="muted"></p>
           <div class="chart">
             <canvas id="chart" role="img" aria-labelledby="trend-title trend-note"></canvas>
+            <div id="chart-tooltip" class="chart-tooltip" aria-hidden="true" hidden>
+              <span id="tooltip-date"></span>
+              <strong id="tooltip-rate"></strong>
+              <span id="tooltip-traffic"></span>
+            </div>
           </div>
           <div id="comparison-periods" class="comparison-periods" hidden>
             <p class="period-prior"><strong>Prior 7 days</strong><span id="prior-interval"></span></p>
@@ -81,7 +86,7 @@
             <p id="signal-value" class="signal-value"></p>
             <p id="signal-note" class="muted"></p>
             <p id="signal-target" class="muted"></p>
-            <button id="investigate" class="secondary" type="button" hidden>Filter to this service</button>
+            <button id="investigate" class="secondary" type="button" hidden>Investigate service</button>
           </div>
         </section>
       </div>
