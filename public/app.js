@@ -8,7 +8,11 @@ const number = (value) => numbers.format(value);
 const currency = (value) => value === null ? '—' : dollars.format(value);
 const rate = (value) => value === null ? '—' : `${value.toFixed(2)}%`;
 const shortDate = (value) => dates.format(new Date(value));
+const formatRange = ({ from, to }) => dateRanges.formatRange(new Date(from), new Date(to));
 const controls = ['service', 'from', 'to', 'apply'].map(get);
+const canvas = get('chart');
+const daySelect = get('chart-day');
+const plot = { left: 44, right: 13, top: 12, bottom: 28 };
 let current;
 let pending;
 
@@ -28,7 +32,6 @@ function focusService(name) {
 
 function draw() {
   if (!current) return;
-  const canvas = get('chart');
   const context = canvas.getContext('2d');
   const { width, height } = canvas.getBoundingClientRect();
   if (!context || !width || !height) return;
@@ -41,13 +44,25 @@ function draw() {
   const values = current.series.map(({ errorRate }) => errorRate);
   const max = Math.max(0, ...values.filter((value) => value !== null));
   const step = Math.ceil(max * 4 / 3) / 4 || 0.25;
-  const left = 44;
-  const right = width - 13;
-  const top = 12;
-  const bottom = height - 28;
+  const { left, top } = plot;
+  const right = width - plot.right;
+  const bottom = height - plot.bottom;
   const x = (index) => values.length === 1 ? (left + right) / 2
     : left + (right - left) * index / (values.length - 1);
   const y = (value) => bottom - value / (step * 3) * (bottom - top);
+
+  if (current.filters.service && current.comparison) {
+    const halfDay = (right - left) / (2 * (values.length - 1));
+    const { prior, latest } = current.comparison;
+    for (const [interval, color] of [[prior, '#eef2f9'], [latest, '#e1f1e7']]) {
+      const first = current.series.findIndex(({ date }) => date === interval.from);
+      const last = current.series.findIndex(({ date }) => date === interval.to);
+      const start = Math.max(left, x(first) - halfDay);
+      const end = Math.min(right, x(last) + halfDay);
+      context.fillStyle = color;
+      context.fillRect(start, top, end - start, bottom - top);
+    }
+  }
 
   context.font = `500 12px ${getComputedStyle(canvas).fontFamily}`;
   context.textBaseline = 'middle';
@@ -105,36 +120,76 @@ function draw() {
     context.lineWidth = 2.5;
     context.lineJoin = 'round';
     context.stroke();
+  }
 
-    context.beginPath();
-    context.arc(...end, 4, 0, Math.PI * 2);
-    context.fillStyle = '#1b7056';
-    context.fill();
-    context.lineWidth = 1.5;
-    context.strokeStyle = '#fff';
-    context.stroke();
+  const selected = daySelect.selectedIndex;
+  const value = values[selected];
+  context.beginPath();
+  context.moveTo(x(selected), top);
+  context.lineTo(x(selected), bottom);
+  context.strokeStyle = '#709388';
+  context.lineWidth = 1;
+  context.stroke();
+  if (value === null) return;
+  context.beginPath();
+  context.arc(x(selected), y(value), 4, 0, Math.PI * 2);
+  context.fillStyle = '#1b7056';
+  context.fill();
+  context.strokeStyle = '#fff';
+  context.stroke();
+}
+
+function showDay() {
+  const day = current.series[daySelect.selectedIndex];
+  const reported = day.points > 0;
+  get('day-metrics').hidden = !reported;
+  get('day-no-data').hidden = reported;
+  write('day-requests', number(day.requests));
+  write('day-errors', number(day.errors));
+  write('day-rate', rate(day.errorRate));
+  draw();
+}
+
+function prepareInspection({ series, filters, comparison }) {
+  const selectedDay = daySelect.value;
+  const options = document.createDocumentFragment();
+  for (const day of series) {
+    const label = dateRanges.format(new Date(day.date));
+    options.append(new Option(day.points ? label : `${label} · No data`, day.date));
+  }
+  daySelect.replaceChildren(options);
+  daySelect.value = series.some(({ date }) => date === selectedDay) ? selectedDay : filters.to;
+
+  const showWeeks = Boolean(filters.service && comparison);
+  get('comparison-periods').hidden = !showWeeks;
+  if (showWeeks) {
+    write('prior-interval', formatRange(comparison.prior));
+    write('latest-interval', formatRange(comparison.latest));
   }
 }
 
 function showResults(data) {
-  const { summary, services, series, alert, filters, quality } = data;
-  const { from, to, service } = filters;
-  const range = dateRanges.formatRange(new Date(from), new Date(to));
-  write('period', `${range} · ${service || 'All services'}`);
-  write('requests', number(summary.requests));
+  const { summary, services, series, alert, alertRules, filters, quality } = data;
+  const { service } = filters;
+  write('period', `${formatRange(filters)} · ${service || 'All services'}`);
+  write('requests', data.records.length ? number(summary.requests) : '—');
   const reporting = services.filter((item) => item.days > 0).length;
-  write('requests-note', `${number(reporting)} reporting ${reporting === 1 ? 'service' : 'services'} · ${series.length} ${series.length === 1 ? 'day' : 'days'}`);
+  write('requests-note', reporting
+    ? `${number(reporting)} reporting ${reporting === 1 ? 'service' : 'services'} · ${series.length} ${series.length === 1 ? 'day' : 'days'}`
+    : 'No reports in this selection');
   write('rate', rate(summary.errorRate));
-  write('errors-note', `${number(summary.errors)} failed requests`);
+  write('errors-note', reporting ? `${number(summary.errors)} failed requests` : 'No error counts reported');
   write('cost', currency(summary.cost));
   const unavailableCosts = data.records.length - summary.costRecords;
-  write('cost-note', unavailableCosts
+  const costNote = unavailableCosts
     ? `${unavailableCosts} ${unavailableCosts === 1 ? 'record' : 'records'} without usable cost`
-    : `${number(summary.costRecords)} daily cost records`);
+    : `${number(summary.costRecords)} daily cost records`;
+  write('cost-note', reporting ? costNote : 'No costs reported');
 
   const reported = series.filter((point) => point.errorRate !== null);
   const peak = reported.reduce((highest, point) => !highest || point.errorRate > highest.errorRate ? point : highest, null);
-  write('trend-note', peak ? `Peak of ${rate(peak.errorRate)} on ${shortDate(peak.date)}` : 'No request volume in the selected range.');
+  const emptyTrend = reporting ? 'No requests in the selected range.' : 'No data reported in the selected range.';
+  write('trend-note', peak ? `Peak of ${rate(peak.errorRate)} on ${shortDate(peak.date)}` : emptyTrend);
 
   get('signal').classList.toggle('warning', Boolean(alert));
   get('investigate').hidden = !alert || Boolean(service);
@@ -144,12 +199,14 @@ function showResults(data) {
     write('signal-note', `The error rate rose from ${rate(alert.change.before)} to ${rate(alert.change.after)}.`);
   } else {
     const comparison = services.some((item) => item.change !== null);
-    write('signal-title', comparison ? 'No material increase' : 'More data needed');
+    write('signal-title', comparison ? 'No alert' : 'More data needed');
     write('signal-value', '');
     write('signal-note', comparison
-      ? 'No comparable service rose by at least 0.20 percentage points.'
-      : 'Select at least 14 days. Each week needs five reported days per service.');
+      ? 'No service met the alert criteria in this range.'
+      : `Select at least 14 days. Each week needs ${alertRules.minimumDays} reported days and ${number(alertRules.minimumRequests)} requests per service.`);
   }
+  const target = (alert ?? (service ? services[0] : null))?.target ?? null;
+  write('signal-target', target === null ? '' : `Error-rate target ${rate(target)}`);
 
   const table = document.createDocumentFragment();
   for (const item of services) {
@@ -161,8 +218,8 @@ function showResults(data) {
     link.addEventListener('click', () => focusService(item.name));
     cell(row, service ? item.name : link, 'th').scope = 'row';
     cell(row, rate(item.errorRate));
-    cell(row, number(item.errors));
-    cell(row, number(item.requests));
+    cell(row, item.days ? number(item.errors) : '—');
+    cell(row, item.days ? number(item.requests) : '—');
     cell(row, item.medianP95 === null ? '—' : `${number(item.medianP95)} ms`);
     cell(row, currency(item.cost));
     const coverage = cell(row, `${item.days} / ${item.expectedDays}`);
@@ -187,9 +244,10 @@ function showResults(data) {
     return li;
   });
   get('quality-list').replaceChildren(...explanations);
+  prepareInspection(data);
   get('dashboard').hidden = false;
   write('status', `Dashboard updated. ${reporting} reporting services. ${get('trend-note').textContent}`);
-  draw();
+  showDay();
 }
 
 async function load(params = new URLSearchParams()) {
@@ -235,5 +293,14 @@ get('service').addEventListener('change', () => get('filters').requestSubmit());
 get('investigate').addEventListener('click', () => {
   if (current.alert) focusService(current.alert.name);
 });
-new ResizeObserver(draw).observe(get('chart').parentElement);
+daySelect.addEventListener('change', showDay);
+canvas.addEventListener('click', (event) => {
+  const bounds = canvas.getBoundingClientRect();
+  const x = event.clientX - bounds.left;
+  const width = bounds.width - plot.left - plot.right;
+  if (x < plot.left || x > bounds.width - plot.right) return;
+  daySelect.selectedIndex = Math.round((x - plot.left) / width * (current.series.length - 1));
+  showDay();
+});
+new ResizeObserver(draw).observe(canvas.parentElement);
 load();

@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { exampleUsage } from './example.mjs';
+import { exampleTargets, exampleUsage } from './example.mjs';
 import { isDate, prepareUsage, reportUsage } from './usage.mjs';
 
 const assets = new Map([
@@ -21,8 +21,8 @@ async function loadInput(path) {
   }
 }
 
-export function createDashboard(input, source) {
-  const dataset = prepareUsage(input);
+export function createDashboard(input, source, targets = source === 'example' ? exampleTargets : {}) {
+  const dataset = prepareUsage(input, targets);
   if (!dataset.dates.from) throw new Error('The dataset has no usable records.');
 
   return createServer(async (request, response) => {
@@ -73,9 +73,11 @@ export function createDashboard(input, source) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     const { input, source } = await loadInput(process.argv[2]);
+    const targetsFile = process.env.USAGE_TARGETS_FILE;
+    const targets = targetsFile ? JSON.parse(await readFile(targetsFile, 'utf8')) : undefined;
     const hostname = '127.0.0.1';
     const port = Number(process.env.PORT ?? 3000);
-    const server = createDashboard(input, source);
+    const server = createDashboard(input, source, targets);
     await new Promise((ready, fail) => server.once('error', fail).listen(port, hostname, ready));
     console.log(`Service usage dashboard at http://${hostname}:${server.address().port} (${source} data)`);
   } catch (error) {

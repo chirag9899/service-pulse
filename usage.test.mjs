@@ -37,9 +37,44 @@ test('compares consecutive weeks and uses request-weighted rates', () => {
   })));
   const report = reportUsage(data, { ...data.dates, service: '' });
   assert.equal(report.alert.name, 'edge');
+  assert.deepEqual(report.comparison, {
+    prior: { from: '2026-10-01', to: '2026-10-07' },
+    latest: { from: '2026-10-08', to: '2026-10-14' },
+  });
   assert.deepEqual(report.alert.change, { before: 1, after: 3, delta: 2 });
   assert.ok(Math.abs(report.summary.errorRate - 100 * 49 / 2100) < 1e-10);
   assert.equal(reportUsage(data, { from: '2026-10-02', to: data.dates.to, service: '' }).alert, null);
+});
+
+test('ranks alerts by target breach and skips low-traffic comparisons', () => {
+  const daily = Array.from({ length: 14 }, (_, index) => {
+    const date = `2026-10-${String(index + 1).padStart(2, '0')}`;
+    return [
+      { ...base, date, requests: 1_000, errors: index < 7 ? 10 : 40 },
+      { ...base, date, service: 'worker', requests: 1_000, errors: index < 7 ? 10 : 30 },
+      { ...base, date, service: 'in-budget', requests: 1_000, errors: index < 7 ? 10 : 70 },
+      { ...base, date, service: 'quiet', requests: 2, errors: index < 7 ? 0 : 1 },
+    ];
+  }).flat();
+
+  const data = prepareUsage(daily, { ' Edge ': 3.75, worker: 1.5, 'in-budget': 10 });
+  const report = reportUsage(data, { ...data.dates, service: '' });
+  assert.equal(report.alert.name, 'worker');
+  assert.equal(report.alert.target, 1.5);
+  assert.equal(report.services.find(({ name }) => name === 'quiet').change, null);
+  assert.equal(reportUsage(data, { ...data.dates, service: 'in-budget' }).alert, null);
+  assert.throws(() => prepareUsage(daily, { edge: '1.5%' }), /percentage/);
+});
+
+test('distinguishes a missing report from a reported day with zero requests', () => {
+  const data = prepareUsage([
+    { ...base, requests: 0, errors: 0 },
+    { ...base, date: '2026-10-03' },
+  ]);
+  const { series } = reportUsage(data, { ...data.dates, service: 'edge' });
+  assert.deepEqual(series.map(({ points, requests, errorRate }) => [points, requests, errorRate]), [
+    [1, 0, null], [0, 0, null], [1, 200, 2],
+  ]);
 });
 
 test('serves the dashboard and filters API results', async (context) => {

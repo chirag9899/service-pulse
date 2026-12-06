@@ -1,3 +1,8 @@
+export const exampleTargets = {
+  accounts: 0.75, catalog: 1, checkout: 0.8, delivery: 0.8, exports: 1,
+  'image-worker': 1.25, inbox: 1.25, router: 1.4,
+};
+
 // Deterministic example data so a fresh clone works without a separate download.
 export function exampleUsage() {
   const services = [

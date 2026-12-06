@@ -164,7 +164,36 @@ h1 {
   letter-spacing: -.035em;
 }
 .chart { height: 210px; margin: 16px 0 0 -5px; }
-canvas { display: block; width: 100%; height: 100%; }
+canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.comparison-periods { display: flex; flex-wrap: wrap; gap: 7px 18px; padding: 5px 0 13px; }
+.comparison-periods p { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8125rem; }
+.comparison-periods p::before { width: 10px; height: 10px; border-radius: 3px; background: #e3eaf6; content: ""; }
+.comparison-periods .period-latest::before { background: #bbdfcb; }
+.comparison-periods strong { color: var(--ink); font-weight: 650; }
+.day-inspector {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  align-items: end;
+  gap: 12px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.day-inspector label { display: grid; gap: 5px; font-size: .8125rem; font-weight: 650; }
+.day-inspector select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid #c9d5cc;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fcfdfb;
+  font-size: .875rem;
+}
+.day-results { display: grid; align-items: center; min-height: 44px; }
+.day-results dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.day-results dt { color: var(--muted); font-size: .8125rem; }
+.day-results dd { margin: 3px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .attention:has(.signal.warning) { border-color: #ecd8c4; background: #fff8ed; }
 .signal { margin-top: 17px; padding-top: 15px; border-top: 1px solid var(--line); }
 .signal.warning { border-color: #ebd7c3; }
@@ -183,7 +212,7 @@ canvas { display: block; width: 100%; height: 100%; }
   letter-spacing: -.05em;
   font-variant-numeric: tabular-nums;
 }
-.signal-value:empty { display: none; }
+.signal-value:empty, #signal-target:empty { display: none; }
 .signal .muted { margin-top: 6px; }
 .signal.warning .muted { color: #6a5042; }
 .signal button { margin-top: 15px; }
@@ -287,4 +316,6 @@ tbody th { font-weight: 650; background: var(--row-color, var(--surface)); }
   .kpi .muted { font-size: .8125rem; }
   .panel { padding-block: 17px; }
   .chart { height: 185px; }
+  .day-inspector { grid-template-columns: 1fr; }
+  .day-inspector select { font-size: 1rem; }
 }

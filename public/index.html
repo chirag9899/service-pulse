@@ -57,6 +57,21 @@
           <div class="chart">
             <canvas id="chart" role="img" aria-labelledby="trend-title trend-note"></canvas>
           </div>
+          <div id="comparison-periods" class="comparison-periods" hidden>
+            <p class="period-prior"><strong>Prior 7 days</strong><span id="prior-interval"></span></p>
+            <p class="period-latest"><strong>Latest 7 days</strong><span id="latest-interval"></span></p>
+          </div>
+          <div class="day-inspector">
+            <label>Inspect day<select id="chart-day"></select></label>
+            <div class="day-results" aria-live="polite" aria-atomic="true">
+              <dl id="day-metrics">
+                <div><dt>Requests</dt><dd id="day-requests"></dd></div>
+                <div><dt>Failures</dt><dd id="day-errors"></dd></div>
+                <div><dt>Error rate</dt><dd id="day-rate"></dd></div>
+              </dl>
+              <p id="day-no-data" class="muted" hidden>No data reported for this day.</p>
+            </div>
+          </div>
         </section>
         <section class="card panel attention" aria-labelledby="attention-title">
           <h2 id="attention-title">Needs attention</h2>
@@ -65,6 +80,7 @@
             <p id="signal-title" class="signal-title"></p>
             <p id="signal-value" class="signal-value"></p>
             <p id="signal-note" class="muted"></p>
+            <p id="signal-target" class="muted"></p>
             <button id="investigate" class="secondary" type="button" hidden>Filter to this service</button>
           </div>
         </section>

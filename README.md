@@ -18,8 +18,21 @@ Run the tests with `node --test`.
 
 - The three headline metrics are total requests, request-weighted error rate, and reported spend. Error rate divides total failed requests by total requests.
 - The service table ranks by failed requests. Typical p95 is the median of available daily p95 values, a descriptive latency measure for these daily aggregates.
-- The attention panel compares the last seven days of the selected interval with the previous seven. Both weeks must have at least five days of data for that service. The panel highlights the largest increase of at least 0.20 percentage points.
+- The attention panel compares the last seven days of the selected interval with the prior seven. A service needs at least five reported days and 500 requests in each week, plus an increase of at least 0.20 percentage points. If a service has a configured target, its latest rate must also exceed that target. Alerts rank by distance above the target, or by the size of the increase for services without a target.
+- **Filter to this service** opens the flagged service and highlights both comparison weeks. Click the trend or use **Inspect day** to see daily requests, failures, and error rate. Days without a report display a no-data message. Days that reported zero traffic display zero requests and an unavailable error rate.
 - Service and date filters update the chart, metrics, and table. `GET /api/usage?service=checkout&from=2026-09-17&to=2026-09-30` is an example API call for the built-in dataset. Each query parameter is optional.
+
+## Alert targets
+
+The synthetic dataset includes sample targets. For your own dataset, save a JSON object keyed by service name outside the checkout. Values are percentages, so `1.5` means a 1.5% error-rate target.
+
+```json
+{"checkout": 1.5, "router": 2}
+```
+
+```sh
+USAGE_TARGETS_FILE=/path/to/targets.json node server.mjs /path/to/service-usage.json
+```
 
 ## Data handling
 
@@ -29,4 +42,4 @@ The server skips rows with invalid keys or impossible request and error counts. 
 
 ## What I would change
 
-I would replace the fixed error-rate threshold with each service's reliability target so that the dashboard can prioritize breaches that matter most to the operations team.
+I would replay the alert logic against a longer history with known incidents. That would let me tune each service's target and the minimum request count based on which alerts an on-call lead would have acted on.
