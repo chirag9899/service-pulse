@@ -3,6 +3,7 @@ const write = (id, text) => { get(id).textContent = text; };
 const numbers = new Intl.NumberFormat('en-US');
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const dates = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const dateRanges = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const number = (value) => numbers.format(value);
 const currency = (value) => value === null ? '—' : dollars.format(value);
 const rate = (value) => value === null ? '—' : `${value.toFixed(2)}%`;
@@ -42,22 +43,22 @@ function draw() {
   const step = Math.ceil(max * 4 / 3) / 4 || 0.25;
   const left = 44;
   const right = width - 13;
-  const top = 10;
-  const bottom = height - 26;
+  const top = 12;
+  const bottom = height - 28;
   const x = (index) => values.length === 1 ? (left + right) / 2
     : left + (right - left) * index / (values.length - 1);
   const y = (value) => bottom - value / (step * 3) * (bottom - top);
 
-  context.font = '12px system-ui';
+  context.font = `500 12px ${getComputedStyle(canvas).fontFamily}`;
   context.textBaseline = 'middle';
   for (let level = 0; level <= 3; level++) {
     const gridY = y(level * step);
-    context.strokeStyle = '#e0e6f0';
+    context.strokeStyle = '#e0e8df';
     context.beginPath();
     context.moveTo(left, gridY);
     context.lineTo(right, gridY);
     context.stroke();
-    context.fillStyle = '#526078';
+    context.fillStyle = '#50635a';
     context.textAlign = 'right';
     context.fillText(`${Number((level * step).toFixed(2))}%`, left - 7, gridY);
   }
@@ -67,9 +68,9 @@ function draw() {
   const middle = Math.floor(last / 2);
   const ticks = new Set([initial, ...(last > 2 ? [middle] : []), last]);
   for (const index of ticks) {
-    context.fillStyle = '#526078';
+    context.fillStyle = '#50635a';
     context.textAlign = ticks.size === 1 ? 'center' : index === initial ? 'left' : index === last ? 'right' : 'center';
-    context.fillText(shortDate(current.series[index].date), x(index), height - 9);
+    context.fillText(shortDate(current.series[index].date), x(index), height - 10);
   }
 
   const segments = [];
@@ -83,35 +84,43 @@ function draw() {
   });
   if (segment.length) segments.push(segment);
 
+  const gradient = context.createLinearGradient(0, top, 0, bottom);
+  gradient.addColorStop(0, '#23765d36');
+  gradient.addColorStop(1, '#23765d04');
   for (const points of segments) {
     const [start, end] = [points[0], points.at(-1)];
     context.beginPath();
     context.moveTo(...start);
     for (const point of points.slice(1)) context.lineTo(...point);
-    context.strokeStyle = '#4d4cd2';
-    context.lineWidth = 2.5;
-    context.lineJoin = 'round';
-    context.stroke();
     context.lineTo(end[0], bottom);
     context.lineTo(start[0], bottom);
     context.closePath();
-    const gradient = context.createLinearGradient(0, top, 0, bottom);
-    gradient.addColorStop(0, '#5856de35');
-    gradient.addColorStop(1, '#5856de06');
     context.fillStyle = gradient;
     context.fill();
+
     context.beginPath();
-    context.arc(...end, 3.5, 0, Math.PI * 2);
-    context.fillStyle = '#4d4cd2';
+    context.moveTo(...start);
+    for (const point of points.slice(1)) context.lineTo(...point);
+    context.strokeStyle = '#1b7056';
+    context.lineWidth = 2.5;
+    context.lineJoin = 'round';
+    context.stroke();
+
+    context.beginPath();
+    context.arc(...end, 4, 0, Math.PI * 2);
+    context.fillStyle = '#1b7056';
     context.fill();
+    context.lineWidth = 1.5;
+    context.strokeStyle = '#fff';
+    context.stroke();
   }
 }
 
 function showResults(data) {
   const { summary, services, series, alert, filters, quality } = data;
   const { from, to, service } = filters;
-  const label = from === to ? shortDate(from) : `${shortDate(from)} – ${shortDate(to)}`;
-  write('period', `${label}, ${to.slice(0, 4)} · ${service || 'All services'}`);
+  const range = dateRanges.formatRange(new Date(from), new Date(to));
+  write('period', `${range} · ${service || 'All services'}`);
   write('requests', number(summary.requests));
   const reporting = services.filter((item) => item.days > 0).length;
   write('requests-note', `${number(reporting)} reporting ${reporting === 1 ? 'service' : 'services'} · ${series.length} ${series.length === 1 ? 'day' : 'days'}`);
@@ -151,9 +160,9 @@ function showResults(data) {
     link.textContent = item.name;
     link.addEventListener('click', () => focusService(item.name));
     cell(row, service ? item.name : link, 'th').scope = 'row';
-    cell(row, number(item.requests));
-    cell(row, number(item.errors));
     cell(row, rate(item.errorRate));
+    cell(row, number(item.errors));
+    cell(row, number(item.requests));
     cell(row, item.medianP95 === null ? '—' : `${number(item.medianP95)} ms`);
     cell(row, currency(item.cost));
     const coverage = cell(row, `${item.days} / ${item.expectedDays}`);
